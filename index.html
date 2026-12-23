@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JalRakshak</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef5f8,#0c1a21);--card:light-dark(#fff,#14262f);--ink:light-dark(#10262f,#e4f1f6);--br:light-dark(#05688a,#6cc9e8);--line:light-dark(#c3d9e2,#2c4754)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{max-width:640px;margin:auto;padding:16px}h1{color:var(--br);margin:0}h2{font-size:17px;margin:0 0 8px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:14px}
+input,textarea,button{box-sizing:border-box;width:100%;font:inherit;padding:8px;margin-top:6px;border:1px solid var(--line);border-radius:6px}
+button{background:var(--br);color:var(--card);cursor:pointer}table{width:100%;border-collapse:collapse;text-align:left}td,th{border-bottom:1px solid var(--line);padding:5px}
+</style></head><body><main>
+<h1>JalRakshak</h1><div>AI water problem reporting for SDG 6. Prototype: reports stay in this browser and are not sent to any authority.</div>
+<section><h2>Report a water problem</h2><input id="area" placeholder="Area, e.g. Kothrud"><textarea id="text" rows="3" placeholder="Describe the problem in English"></textarea><button id="go">Analyse and save</button></section>
+<section id="out" aria-live="polite">The AI result and safety advice appear here.</section>
+<section><h2>Area risk ranking</h2><table id="rank"></table></section>
+<section><h2>Recent reports</h2><table id="list"></table><button id="reset">Reset to sample data</button></section>
+</main><script src="model.js"></script><script>
+const INFO={"Sewage contamination":[3,"Do not drink or cook with this water. Use another safe source, inform the water department, and see a doctor if anyone is ill."],"Chemical pollution":[3,"Do not drink, cook or bathe with it. Boiling does not remove chemicals. Report to the water department and Pollution Control Board."],"Muddy water":[2,"Avoid drinking it until the supply is checked. Settling and filtering remove mud but do not prove the water is safe."],"Leak or shortage":[1,"Report the location to the water department. Store water in clean, covered containers."]};
+const SAMPLE=[["Hadapsar","Sewage contamination"],["Hadapsar","Muddy water"],["Kothrud","Leak or shortage"],["Pimpri","Chemical pollution"]];
+const $=i=>document.getElementById(i);let R;
+try{R=JSON.parse(localStorage.getItem("jal"))}catch(e){}
+R=R||SAMPLE.slice();
+function el(tag,t){const e=document.createElement(tag);e.textContent=t;return e}
+function table(id,head,rows){$(id).replaceChildren(...[head,...rows].map((r,i)=>{const tr=el("tr","");tr.append(...r.map(c=>el(i?"td":"th",c)));return tr}))}
+function draw(){const a={};for(const[n,l]of R){a[n]=a[n]||[0,0];a[n][0]+=INFO[l][0];a[n][1]++}
+table("rank",["Area","Reports","Risk score","Level"],Object.entries(a).sort((x,y)=>y[1][0]-x[1][0]).map(([n,[s,c]])=>[n,c,s,s>=6?"High":s>=3?"Medium":"Low"]));
+table("list",["Area","AI category"],R.slice(-6).reverse());try{localStorage.setItem("jal",JSON.stringify(R))}catch(e){}}
+$("go").onclick=()=>{const area=$("area").value.trim(),text=$("text").value.trim(),o=$("out");
+if(!area||!text){o.textContent="Enter both the area and a description.";return}
+const r=classify(text);
+if(!r||r.conf<45){o.textContent="The AI is not sure what this is. Describe the colour, smell, taste or supply problem. Nothing was saved. If in doubt, do not drink the water.";return}
+const[sev,tip]=INFO[r.label];o.replaceChildren(el("h2",r.label),el("div","Confidence: "+r.conf+"%  |  Urgency: "+["Low","Medium","High"][sev-1]),el("div","Words used by the model: "+r.keys.join(", ")),el("p",tip));
+R.push([area[0].toUpperCase()+area.slice(1),r.label]);draw()};
+$("reset").onclick=()=>{R=SAMPLE.slice();draw()};draw();
+</script></body></html>
